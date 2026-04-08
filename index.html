@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crickcast - Live Stream</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: #0a0a0a;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo::before {
+            content: "🔴";
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        .status {
+            color: white;
+            font-size: 12px;
+            padding: 4px 12px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+        }
+
+        .player-wrapper {
+            position: relative;
+            width: 100%;
+            padding-bottom: 56.25%;
+            height: 0;
+            overflow: hidden;
+            background: #000;
+        }
+
+        video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .controls {
+            background: #1a1a1a;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button {
+            background: #ff6b35;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: #ff8c42;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 53, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.secondary {
+            background: #444;
+        }
+
+        button.secondary:hover {
+            background: #555;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        input[type="range"] {
+            width: 100px;
+            cursor: pointer;
+        }
+
+        .quality-select {
+            background: #333;
+            color: white;
+            border: 1px solid #555;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .quality-select:hover {
+            background: #444;
+        }
+
+        .info {
+            color: #999;
+            font-size: 12px;
+            margin-left: auto;
+        }
+
+        .error {
+            color: #ff6b35;
+            padding: 10px;
+            text-align: center;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        @media (max-width: 600px) {
+            .header {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            button, .quality-select {
+                width: 100%;
+            }
+
+            .info {
+                margin-left: 0;
+            }
+
+            .logo {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">CRICKCAST</div>
+            <div class="status">🔴 LIVE</div>
+        </div>
+
+        <div class="player-wrapper">
+            <video id="video" controls></video>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="controls">
+            <div class="control-group">
+                <button id="playBtn">▶ Play</button>
+                <button id="pauseBtn" class="secondary">⏸ Pause</button>
+            </div>
+
+            <div class="control-group">
+                <label for="volumeControl" style="color: #999; font-size: 12px;">Volume:</label>
+                <input type="range" id="volumeControl" min="0" max="100" value="80">
+            </div>
+
+            <div class="control-group">
+                <select id="qualitySelect" class="quality-select">
+                    <option value="">Auto Quality</option>
+                </select>
+            </div>
+
+            <button id="fullscreenBtn" class="secondary">⛶ Fullscreen</button>
+
+            <div class="info">
+                <span id="streamInfo">Loading stream...</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const playBtn = document.getElementById('playBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const volumeControl = document.getElementById('volumeControl');
+        const qualitySelect = document.getElementById('qualitySelect');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const errorDiv = document.getElementById('error');
+        const streamInfo = document.getElementById('streamInfo');
+
+        const streamUrl = 'https://elizabeth-improve-sophisticated-field.trycloudflare.com/live_stream.m3u8';
+
+        let hls;
+
+        function initializePlayer() {
+            // Check for HLS.js support
+            if (Hls.isSupported()) {
+                hls = new Hls({
+                    debug: false,
+                    enableWorker: true,
+                    lowLatencyMode: true,
+                });
+
+                hls.loadSource(streamUrl);
+                hls.attachMedia(video);
+
+                hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                    streamInfo.textContent = 'Connected';
+                    populateQualityOptions();
+                    video.play().catch(() => {
+                        streamInfo.textContent = 'Ready to play';
+                    });
+                });
+
+                hls.on(Hls.Events.ERROR, function(event, data) {
+                    if (data.fatal) {
+                        switch (data.type) {
+                            case Hls.ErrorTypes.NETWORK_ERROR:
+                                showError('Network error. Retrying...');
+                                hls.startLoad();
+                                break;
+                            case Hls.ErrorTypes.MEDIA_ERROR:
+                                showError('Media error. Recovering...');
+                                hls.recoverMediaError();
+                                break;
+                            default:
+                                showError('Error loading stream. Please refresh the page.');
+                                break;
+                        }
+                    }
+                });
+
+                hls.on(Hls.Events.LEVEL_SWITCHED, function(event, data) {
+                    const level = hls.levels[data.level];
+                    streamInfo.textContent = `Quality: ${level.height}p`;
+                });
+
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                // Native HLS support (Safari)
+                video.src = streamUrl;
+                video.addEventListener('loadedmetadata', function() {
+                    streamInfo.textContent = 'Connected';
+                });
+            } else {
+                showError('HLS streaming is not supported on this browser.');
+            }
+        }
+
+        function populateQualityOptions() {
+            if (!hls || !hls.levels) return;
+
+            qualitySelect.innerHTML = '<option value="">Auto Quality</option>';
+
+            hls.levels.forEach((level, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${level.height}p`;
+                qualitySelect.appendChild(option);
+            });
+        }
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.classList.add('show');
+            setTimeout(() => {
+                errorDiv.classList.remove('show');
+            }, 5000);
+        }
+
+        // Button controls
+        playBtn.addEventListener('click', () => video.play());
+        pauseBtn.addEventListener('click', () => video.pause());
+        volumeControl.addEventListener('input', (e) => {
+            video.volume = e.target.value / 100;
+        });
+
+        qualitySelect.addEventListener('change', (e) => {
+            if (e.target.value === '') {
+                hls.currentLevel = -1; // Auto
+                streamInfo.textContent = 'Quality: Auto';
+            } else {
+                hls.currentLevel = parseInt(e.target.value);
+            }
+        });
+
+        fullscreenBtn.addEventListener('click', () => {
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            } else {
+                document.querySelector('.player-wrapper').requestFullscreen();
+            }
+        });
+
+        // Initialize player on load
+        initializePlayer();
+
+        // Set initial volume
+        video.volume = 0.8;
+    </script>
+</body>
+</html>
