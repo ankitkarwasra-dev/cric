@@ -1,26 +1,43 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <meta charset="utf-8">
-    <title>HLS Player</title>
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stream Player</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        .video-container {
+            width: 100%;
+            max-width: 800px; /* Adjust the width to your preference */
+            aspect-ratio: 16 / 9;
+            box-shadow: 0px 4px 20px rgba(0,0,0,0.5);
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+    </style>
 </head>
 <body>
 
-<video id="video" controls autoplay width="100%"></video>
-
-<script>
-const video = document.getElementById('video');
-const streamUrl = 'YOUR_M3U8_URL_HERE';
-
-if (Hls.isSupported()) {
-    const hls = new Hls();
-    hls.loadSource(streamUrl);
-    hls.attachMedia(video);
-} else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-    video.src = streamUrl;
-}
-</script>
+    <div class="video-container">
+        <iframe 
+            src="https://allinonereborn.online/sony/ptest.php?id=sony-ten-1-hd" 
+            sandbox="allow-scripts allow-same-origin allow-forms"
+            allowfullscreen>
+        </iframe>
+    </div>
 
 </body>
 </html>
